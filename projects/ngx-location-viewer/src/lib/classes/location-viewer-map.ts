@@ -18,14 +18,14 @@ export class LocationViewerMap extends LeafletMap {
     }
 
     // Supporting layer
-    addSupportingLayers(mapserverUrl: string, layerIds: number[]) {
+    addSupportingLayers(mapserverUrl: string, layerIds: number[], opacity: number = 1) {
         if (this.mapService.isAvailable()) {
             this.removeLayer(this.supportingLayer);
             this.supportingLayer = new this.mapService.esri.dynamicMapLayer({
                 maxZoom: 20,
                 minZoom: 0,
                 url: mapserverUrl,
-                opacity: 1,
+                opacity: opacity ?? 1,
                 layers: layerIds,
                 continuousWorld: true,
                 useCors: false,
@@ -78,7 +78,13 @@ export class LocationViewerMap extends LeafletMap {
                             colorItem = layer.colors.find((x) => x.value === colorValue);
                         }
 
-                        return { ...colorItem, ...operationalLayerOptions.layerColor };
+                        const style = { ...colorItem, ...operationalLayerOptions.layerColor };
+                        const opacity = operationalLayerOptions.opacity;
+                        if (opacity != null) {
+                            style.opacity = opacity;
+                            style.fillOpacity = (style.fillOpacity ?? 0.2) * opacity;
+                        }
+                        return style;
                     }
                 };
             } else {
@@ -97,7 +103,7 @@ export class LocationViewerMap extends LeafletMap {
                         iconUrl,
                         iconAnchor: [10, 10],
                     });
-                    return this.mapService.L.marker(latlng, { icon });
+                    return this.mapService.L.marker(latlng, { icon, opacity: operationalLayerOptions.opacity ?? 1 });
                 };
             }
 
@@ -118,14 +124,14 @@ export class LocationViewerMap extends LeafletMap {
         }
     }
 
-    addOperationalMarkers(markers: OperationalMarker[], enableClustering: boolean) {
+    addOperationalMarkers(markers: OperationalMarker[], enableClustering: boolean, opacity: number = 1) {
         if (this.mapService.isAvailable()) {
             this.removeLayer(this.operationalLayer);
             if (enableClustering) {
                 this.operationalLayer = this.mapService.L.markerClusterGroup
                     ? this.mapService.L.markerClusterGroup()
                     : // @ts-ignore
-                      window.L.markerClusterGroup();
+                    window.L.markerClusterGroup();
             } else {
                 this.operationalLayer = this.mapService.L.featureGroup();
             }
@@ -138,7 +144,7 @@ export class LocationViewerMap extends LeafletMap {
                         undefined,
                     );
                     const icon = this.mapService.L.divIcon({ html: htmlIcon, className: 'aui-leaflet__html-icon' });
-                    const leafletMarker = this.mapService.L.marker([marker.coordinate.lat, marker.coordinate.lon], { icon });
+                    const leafletMarker = this.mapService.L.marker([marker.coordinate.lat, marker.coordinate.lon], { icon, opacity: opacity ?? 1 });
                     leafletMarker.options.data = marker.data;
                     this.operationalLayer.addLayer(leafletMarker);
                 }

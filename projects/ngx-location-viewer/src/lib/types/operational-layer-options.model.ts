@@ -25,6 +25,8 @@ export interface OperationalLayerOptions {
   maxZoom?: number;
   /* style options that will be passed to ESRI feature layer, more info https://leafletjs.com/reference.html#path */
   layerColor?: LayerColor;
+  // opacity of the layer, between 0 (transparent) and 1 (opaque). Default: 1
+  opacity?: number;
 }
 
 
