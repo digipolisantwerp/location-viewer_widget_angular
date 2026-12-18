@@ -20,4 +20,5 @@ export interface LayerColor {
   fill?: boolean;
   value?: string;
   fillOpacity?: number;
+  opacity?: number;
 }

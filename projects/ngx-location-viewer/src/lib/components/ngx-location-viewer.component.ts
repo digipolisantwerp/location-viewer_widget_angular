@@ -413,7 +413,7 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
                         this.supportingLayerOptions.visible,
                     );
                     const ids = this.layerService.getVisibleLayerIds(this.supportingLayers);
-                    const layer = this.leafletMap.addSupportingLayers(this.supportingLayerOptions.url, ids);
+                    const layer = this.leafletMap.addSupportingLayers(this.supportingLayerOptions.url, ids, this.supportingLayerOptions.opacity);
                     layer.on(RasterEvents.loading, () => {
                         this.supportingLayers.forEach((x) => (x.isLoading = true));
                     });
@@ -449,7 +449,7 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
                 this.operationalLayerOptions.name &&
                 this.operationalLayerOptions.isVisible
             ) {
-                this.leafletMap.addOperationalMarkers(this.operationalLayerOptions.markers, this.operationalLayerOptions.enableClustering);
+                this.leafletMap.addOperationalMarkers(this.operationalLayerOptions.markers, this.operationalLayerOptions.enableClustering, this.operationalLayerOptions.opacity);
                 this.operationalLayer = {
                     name: this.operationalLayerOptions.name,
                     visible: this.operationalLayerOptions.isVisible,

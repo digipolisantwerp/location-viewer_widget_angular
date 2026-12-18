@@ -28,6 +28,7 @@ export class AppComponent implements OnInit {
     supportingLayerOptions: SupportingLayerOptions = {
         url: 'https://geodata.antwerpen.be/arcgissql/rest/services/P_ToK/P_Tok_routeweek/Mapserver',
         layerIds: [143, 144, 145, 146, 147],
+        opacity: 0.5
     };
 
     supportingLayerOptionsVectorMap: SupportingLayerOptions = {
@@ -70,6 +71,7 @@ export class AppComponent implements OnInit {
                 return marker;
             }),
         enableClustering: true,
+        opacity: 0.8
     };
 
       operationalLayerOptionsVectorMap: OperationalLayerOptions = {
@@ -126,12 +128,14 @@ export class AppComponent implements OnInit {
         this.supportingLayerOptions = {
             url: 'https://geodata.antwerpen.be/arcgissql/rest/services/P_ToK/P_Tok_routeweek/Mapserver',
             layerIds: [143, 144, 147],
+            opacity: 0.5
         };
 
         this.operationalLayerOptions = {
             url: 'https://geoint.antwerpen.be/arcgissql/rest/services/P_Stad/Mobiliteit/Mapserver',
             layerId: 2,
             enableClustering: false,
+            opacity: 0.8
         };
     }
 
