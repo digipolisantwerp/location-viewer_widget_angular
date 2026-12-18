@@ -1,7 +1,7 @@
 import { baseMapAntwerp, baseMapWorldGray } from '@acpaas-ui/ngx-leaflet';
 import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
-import { forkJoin, from, Observable, of, Subject } from 'rxjs';
-import { combineAll, map, take, takeUntil, tap } from 'rxjs/operators';
+import { forkJoin, from, fromEvent, Observable, of, Subject } from 'rxjs';
+import { combineAll, filter, map, take, takeUntil, tap, throttleTime } from 'rxjs/operators';
 import { isEqual } from 'lodash-es';
 import { LocationViewerMap } from '../classes/location-viewer-map';
 import { LayerService } from '../services/layer.service';
@@ -134,7 +134,7 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
         private mapserverService: MapServerService,
         private geoApiService: GeoApiService,
         private locationViewerHelper: LocationViewerHelper,
-    ) {}
+    ) { }
 
     ngOnInit() {
         this.initLocationViewer();
@@ -277,9 +277,9 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
         this.tileLayerType = custom ? LeafletTileLayerType.CUSTOM : LeafletTileLayerType.DEFAULT;
 
         if (custom) {
-          this.tileLayerIsVectorBased?
-            this.activeTileLayers.push(this.leafletMap.addVectorLayer(this.tileLayer.layer)):
-            this.activeTileLayers.push(this.leafletMap.addTileLayer(this.tileLayer.layer));
+            this.tileLayerIsVectorBased ?
+                this.activeTileLayers.push(this.leafletMap.addVectorLayer(this.tileLayer.layer)) :
+                this.activeTileLayers.push(this.leafletMap.addTileLayer(this.tileLayer.layer));
         } else {
             this.activeTileLayers.push(this.leafletMap.addTileLayer(baseMapWorldGray));
             this.activeTileLayers.push(this.leafletMap.addTileLayer(baseMapAntwerp));
@@ -390,6 +390,7 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
             this.initiateFilterLayers();
             this.initiateEvents();
             this.initiateCurrentPosition();
+            this.initiateShiftScrollZoom();
 
             // set hasSidebar true if showlayermanagement is true because this is inside the sidebar
             if (this.showLayerManagement && !this.hasSidebar) {
@@ -551,6 +552,27 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
             this.activeButtonChange(ButtonActions.none);
         });
     }
+
+    private initiateShiftScrollZoom() {
+        const leafletMap = this.leafletMap.map;
+        fromEvent<WheelEvent>(leafletMap.getContainer(), 'wheel', { passive: false })
+            .pipe(
+                filter((e) => e.shiftKey),
+                tap((e) => e.preventDefault()),
+                throttleTime(150),
+                takeUntil(this.destroyed$),
+            )
+            .subscribe((e) => {
+                // with SHIFT pressed, browsers often send the scroll as deltaX instead of deltaY
+                const delta = e.deltaY || e.deltaX;
+                if (!delta) {
+                    return;
+                }
+                const newZoom = leafletMap.getZoom() + (delta < 0 ? 1 : -1);
+                leafletMap.setZoomAround(leafletMap.mouseEventToContainerPoint(e), newZoom);
+            });
+    }
+
 
     private initiateCurrentPosition(currentPosition: LatLngExpression = this.currentPosition): void {
         if (currentPosition !== null) {
