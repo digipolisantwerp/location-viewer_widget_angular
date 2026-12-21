@@ -1,5 +1,5 @@
 import { baseMapAntwerp, baseMapWorldGray } from '@acpaas-ui/ngx-leaflet';
-import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { forkJoin, from, Observable, of, Subject } from 'rxjs';
 import { combineAll, map, take, takeUntil, tap } from 'rxjs/operators';
 import { isEqual } from 'lodash-es';
@@ -114,6 +114,16 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
     /* Check if current operational layer is created with custom markers */
     private customOperationalLayer: boolean;
 
+    /* Tools waarbij snapping met SHIFT geactiveerd kan worden */
+    private readonly snappingTools: string[] = [
+        ButtonActions.distance,
+        ButtonActions.area,
+        ButtonActions.selectPolygon,
+        ButtonActions.selectRectangle,
+    ];
+    /* Huidige snapping-status */
+    private snappingEnabled = false;
+
     /**
      * Check if current tile layer is the default one.
      */
@@ -134,7 +144,7 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
         private mapserverService: MapServerService,
         private geoApiService: GeoApiService,
         private locationViewerHelper: LocationViewerHelper,
-    ) {}
+    ) { }
 
     ngOnInit() {
         this.initLocationViewer();
@@ -180,6 +190,34 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
     }
 
     /**
+     * SHIFT ingedrukt tijdens meten/selecteren: snapping aan
+     */
+    @HostListener('document:keydown', ['$event'])
+    onKeyDown(event: KeyboardEvent): void {
+        if (event.key === 'Shift' && this.snappingTools.includes(this.currentButton)) {
+            this.setSnapping(true);
+        }
+    }
+
+    /**
+     * SHIFT losgelaten: snapping uit
+     */
+    @HostListener('document:keyup', ['$event'])
+    onKeyUp(event: KeyboardEvent): void {
+        if (event.key === 'Shift') {
+            this.setSnapping(false);
+        }
+    }
+
+    /**
+     * Venster verliest focus (bv. alt-tab): keyup komt nooit aan, dus snapping uit
+     */
+    @HostListener('window:blur')
+    onWindowBlur(): void {
+        this.setSnapping(false);
+    }
+
+    /**
      * Zooms the map in
      */
     zoomIn() {
@@ -206,6 +244,8 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
     }
 
     activeButtonChange(action: ButtonActions) {
+        this.setSnapping(false);
+        this.leafletMap.map.boxZoom.enable();
         switch (this.currentButton) {
             case ButtonActions.whatishere:
                 this.leafletMap.map.pm.disableDraw(Shapes.Marker);
@@ -232,6 +272,10 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
         }
 
         this.currentButton = action;
+        // SHIFT wordt gebruikt voor snapping, dus box-zoom uit tijdens meten/selecteren
+        if (this.snappingTools.includes(action)) {
+            this.leafletMap.map.boxZoom.disable();
+        }
         switch (action) {
             case ButtonActions.whatishere:
                 const customDiv = document.createElement('div');
@@ -277,9 +321,9 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
         this.tileLayerType = custom ? LeafletTileLayerType.CUSTOM : LeafletTileLayerType.DEFAULT;
 
         if (custom) {
-          this.tileLayerIsVectorBased?
-            this.activeTileLayers.push(this.leafletMap.addVectorLayer(this.tileLayer.layer)):
-            this.activeTileLayers.push(this.leafletMap.addTileLayer(this.tileLayer.layer));
+            this.tileLayerIsVectorBased ?
+                this.activeTileLayers.push(this.leafletMap.addVectorLayer(this.tileLayer.layer)) :
+                this.activeTileLayers.push(this.leafletMap.addTileLayer(this.tileLayer.layer));
         } else {
             this.activeTileLayers.push(this.leafletMap.addTileLayer(baseMapWorldGray));
             this.activeTileLayers.push(this.leafletMap.addTileLayer(baseMapAntwerp));
@@ -346,6 +390,17 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
     }
 
     /**
+     * Zet snapping van geoman aan of uit
+     */
+    private setSnapping(enabled: boolean): void {
+        if (!this.leafletMap?.map?.pm || this.snappingEnabled === enabled) {
+            return;
+        }
+        this.snappingEnabled = enabled;
+        this.leafletMap.map.pm.setGlobalOptions({ snappable: enabled });
+    }
+
+    /**
      * Resets the current tile layers
      */
     private resetCurrentTileLayers() {
@@ -384,7 +439,8 @@ export class NgxLocationViewerComponent implements OnInit, OnChanges, OnDestroy 
 
             // sets geoman language to nl (tooltips for drawing)
             this.leafletMap.map.pm.setLang('nl');
-
+            // snapping staat standaard uit, enkel actief zolang SHIFT ingedrukt is
+            this.leafletMap.map.pm.setGlobalOptions({ snappable: false });
             this.initiateSupportingLayer();
             this.initiateOperationalLayer();
             this.initiateFilterLayers();
